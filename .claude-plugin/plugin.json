@@ -1,0 +1,11 @@
+{
+  "name": "dep-radar",
+  "description": "MCP tools that check dependencies against live data: known vulnerabilities from OSV.dev, latest versions, deprecation and licenses from deps.dev. No API key.",
+  "version": "0.1.0",
+  "author": {
+    "name": "duwon1",
+    "url": "https://github.com/duwon1"
+  },
+  "repository": "https://github.com/duwon1/dep-radar",
+  "license": "MIT"
+}
