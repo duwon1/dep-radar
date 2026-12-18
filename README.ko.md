@@ -20,7 +20,7 @@
 
 ## 써 보기
 
-필요한 것: Claude Code, Node.js 20 이상. Python 프로젝트를 스캔하려면 Python도 필요합니다.
+필요한 것: Claude Code, Node.js 20 이상. Python 프로젝트를 스캔하려면 Python도 필요합니다. CI에서 3.10과 최신 3.x를 테스트하고, 로컬에서 3.9로도 테스트가 통과했습니다.
 
 Claude Code 안에서:
 
@@ -102,7 +102,7 @@ npm test
 
 ## 검증
 
-자동 테스트: 테스트 27개를 push할 때마다 GitHub Actions가 Ubuntu, macOS, Windows에서 Node 20 + Python 3.10, 최신 Node LTS + Python 3 두 조합으로 실행합니다. Linux에서는 커밋된 `dist/server.js`가 새로 빌드한 결과와 같은지도 확인합니다.
+자동 테스트: 테스트 27개를 push할 때마다 GitHub Actions가 Ubuntu, macOS, Windows에서 Node 20 + Python 3.10, 최신 Node LTS + Python 3 두 조합으로 실행합니다. Linux에서는 커밋된 `dist/server.js`가 새로 빌드한 결과와 같은지도 확인합니다. 여섯 job 모두 테스트 27개를 전부 통과했습니다(GitHub가 설치한 Python 3.10.11~3.10.22, 3.15.2~3.15.3).
 
 2026-12-18에 Windows 10(Claude Code 2.1.352, Node 26.15.0)에서 실제 API로 직접 확인했습니다:
 

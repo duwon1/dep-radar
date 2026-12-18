@@ -20,7 +20,7 @@ All three tools are read-only. Nothing is sent anywhere except package names and
 
 ## Try it
 
-Requirements: Claude Code and Node.js 20 or newer. Scanning Python projects also needs Python.
+Requirements: Claude Code and Node.js 20 or newer. Scanning Python projects also needs Python: CI tests 3.10 and the latest 3.x, and the tests also pass locally with 3.9.
 
 Inside Claude Code:
 
@@ -102,7 +102,7 @@ npm test
 
 ## Verification
 
-Automated tests: 27 tests, run by GitHub Actions on every push on Ubuntu, macOS and Windows, with Node 20 and Python 3.10, and with the latest Node LTS and Python 3. CI also checks on Linux that the committed `dist/server.js` matches a fresh build.
+Automated tests: 27 tests, run by GitHub Actions on every push on Ubuntu, macOS and Windows, with Node 20 and Python 3.10, and with the latest Node LTS and Python 3. CI also checks on Linux that the committed `dist/server.js` matches a fresh build. All six jobs pass, 27 of 27 tests each (Python 3.10.11 to 3.10.22 and 3.15.2 to 3.15.3, as set up by GitHub).
 
 Checked by hand on Windows 10 (Claude Code 2.1.352, Node 26.15.0) against the real APIs on 2026-12-18:
 
