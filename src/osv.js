@@ -25,7 +25,15 @@ export async function queryPackage(ecosystem, name, version) {
     vulns.push(...(data.vulns ?? []));
     pageToken = data.next_page_token;
   } while (pageToken);
-  return vulns.map((v) => summarize(v, ecosystem, name));
+  // One bug often has a record in two databases (GHSA and PYSEC) that name each other as aliases. Keep the first.
+  const listed = new Set();
+  const unique = vulns.filter((v) => {
+    if (listed.has(v.id) || (v.aliases ?? []).some((a) => listed.has(a))) return false;
+    listed.add(v.id);
+    for (const a of v.aliases ?? []) listed.add(a);
+    return true;
+  });
+  return unique.map((v) => summarize(v, ecosystem, name));
 }
 
 function summarize(vuln, ecosystem, name) {
@@ -33,6 +41,7 @@ function summarize(vuln, ecosystem, name) {
   for (const a of vuln.affected ?? []) {
     if (a.package?.ecosystem !== ecosystem || normalize(ecosystem, a.package.name) !== normalize(ecosystem, name)) continue;
     for (const r of a.ranges ?? []) {
+      if (r.type === 'GIT') continue; // its fixed events are commit hashes, not versions to upgrade to
       for (const e of r.events ?? []) if (e.fixed) fixed.add(e.fixed);
     }
   }
@@ -65,7 +74,10 @@ export async function findVulnerable(deps) {
       queries: chunk.map((d) => ({ package: { ecosystem: d.ecosystem, name: d.name }, version: d.version })),
     });
     data.results.forEach((r, j) => {
-      if (r.vulns?.length) hits.push({ ...chunk[j], ids: r.vulns.map((v) => v.id) });
+      // A result can be cut off with a page token, even before its first vuln; the package is still affected.
+      if (r.vulns?.length || r.next_page_token) {
+        hits.push({ ...chunk[j], ids: (r.vulns ?? []).map((v) => v.id), more: Boolean(r.next_page_token) });
+      }
     });
   }
   return hits;

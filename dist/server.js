@@ -3419,7 +3419,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve) {
+function isRecursive(inst, stack, resolve2) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -3429,7 +3429,7 @@ function isRecursive(inst, stack, resolve) {
   let result = NONE;
   const check = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve);
+      const answer = isRecursive(child, stack, resolve2);
       if (answer > result)
         result = answer;
     }
@@ -3440,7 +3440,7 @@ function isRecursive(inst, stack, resolve) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve2) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -3504,7 +3504,7 @@ function isRecursive(inst, stack, resolve) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve2 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -11669,14 +11669,14 @@ function inputRequiredRoundsExceededMessage(method, maxRounds) {
   return `Multi-round-trip request '${method}' still required input after ${maxRounds} rounds (inputRequired.maxRounds)`;
 }
 function sleep(ms, signal) {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve2, reject) => {
     if (signal?.aborted) {
       reject(signal.reason instanceof SdkError ? signal.reason : new SdkError(SdkErrorCode.RequestTimeout, String(signal.reason)));
       return;
     }
     const timer = setTimeout(() => {
       signal?.removeEventListener("abort", onAbort);
-      resolve();
+      resolve2();
     }, ms);
     const onAbort = () => {
       clearTimeout(timer);
@@ -12430,7 +12430,7 @@ var Protocol = class {
     const flowStartedAt = Date.now();
     let onAbort;
     let cleanupMessageId;
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve2, reject) => {
       const earlyReject = (error2) => {
         reject(error2);
       };
@@ -12505,7 +12505,7 @@ var Protocol = class {
             return;
           }
           validateStandardSchema(resultSchema, response.result).then((parseResult) => {
-            if (parseResult.success) resolve(parseResult.data);
+            if (parseResult.success) resolve2(parseResult.data);
             else reject(new SdkError(SdkErrorCode.InvalidResult, `Invalid result for ${request.method}: ${parseResult.error}`));
           }, reject);
           return;
@@ -12533,7 +12533,7 @@ var Protocol = class {
             type: "result",
             result: response.result
           });
-          if (options?.allowInputRequired === true) return resolve(manualInputRequiredValue(decoded));
+          if (options?.allowInputRequired === true) return resolve2(manualInputRequiredValue(decoded));
           const flow = {
             codec,
             request,
@@ -12546,7 +12546,7 @@ var Protocol = class {
             }, resultSchema, legOptions, acceptExtensionResultTypes)
           };
           const inputRequired$1 = decoded;
-          return resolve(runInScope(scope, () => this._resolveNonCompleteResult(inputRequired$1, flow)));
+          return resolve2(runInScope(scope, () => this._resolveNonCompleteResult(inputRequired$1, flow)));
         }
         const result = decoded.result;
         validateStandardSchema(resultSchema, result).then((parseResult) => {
@@ -12555,7 +12555,7 @@ var Protocol = class {
               type: "result",
               result: response.result
             });
-            resolve(parseResult.data);
+            resolve2(parseResult.data);
           } else {
             const error2 = new SdkError(SdkErrorCode.InvalidResult, `Invalid result for ${request.method}: ${parseResult.error}`);
             scope?.end({
@@ -13476,15 +13476,15 @@ var PerRequestHTTPServerTransport = class {
     };
     if (isJSONRPCRequest(message)) {
       this._requestId = message.id;
-      let resolve;
+      let resolve2;
       let reject;
       const promise = new Promise((promiseResolve, promiseReject) => {
-        resolve = promiseResolve;
+        resolve2 = promiseResolve;
         reject = promiseReject;
       });
       this._deferredResponse = {
         promise,
-        resolve,
+        resolve: resolve2,
         reject,
         settled: false
       };
@@ -13629,10 +13629,10 @@ var PerRequestHTTPServerTransport = class {
   drained() {
     if (this.backlog() === 0) return Promise.resolve();
     if (this._drained === void 0) {
-      let resolve;
+      let resolve2;
       this._drained = {
-        promise: new Promise((settle2) => resolve = settle2),
-        resolve
+        promise: new Promise((settle2) => resolve2 = settle2),
+        resolve: resolve2
       };
     }
     return this._drained.promise;
@@ -16257,7 +16257,7 @@ var require_compile = /* @__PURE__ */ __commonJSMin(((exports) => {
     ref = (0, resolve_1.resolveUrl)(this.opts.uriResolver, baseId, ref);
     const schOrFunc = root.refs[ref];
     if (schOrFunc) return schOrFunc;
-    let _sch = resolve.call(this, root, ref);
+    let _sch = resolve2.call(this, root, ref);
     if (_sch === void 0) {
       const schema = (_a3 = root.localRefs) === null || _a3 === void 0 ? void 0 : _a3[ref];
       const { schemaId } = this.opts;
@@ -16283,7 +16283,7 @@ var require_compile = /* @__PURE__ */ __commonJSMin(((exports) => {
   function sameSchemaEnv(s1, s2) {
     return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
   }
-  function resolve(root, ref) {
+  function resolve2(root, ref) {
     let sch;
     while (typeof (sch = this.refs[ref]) == "string") ref = sch;
     return sch || this.schemas[ref] || resolveSchema.call(this, root, ref);
@@ -16999,7 +16999,7 @@ var require_fast_uri = /* @__PURE__ */ __commonJSMin(((exports, module) => {
     else if (typeof uri === "object") uri = parse2(serialize(uri, options), options);
     return uri;
   }
-  function resolve(baseURI, relativeURI, options) {
+  function resolve2(baseURI, relativeURI, options) {
     const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
     const { parsed: baseParsed, malformedAuthorityOrPort: baseMalformed, malformedPercentEncoding: baseMalformedPercentEncoding, malformedSchemeSpecific: baseMalformedSchemeSpecific, malformedHost: baseMalformedHost, malformedScheme: baseMalformedScheme } = parseWithStatus(baseURI, schemelessOptions);
     const { parsed: relativeParsed, malformedAuthorityOrPort: relativeMalformed, malformedPercentEncoding: relativeMalformedPercentEncoding, malformedSchemeSpecific: relativeMalformedSchemeSpecific, malformedHost: relativeMalformedHost, malformedScheme: relativeMalformedScheme } = parseWithStatus(relativeURI, schemelessOptions);
@@ -17299,7 +17299,7 @@ var require_fast_uri = /* @__PURE__ */ __commonJSMin(((exports, module) => {
   const fastUri = {
     SCHEMES,
     normalize: normalize2,
-    resolve,
+    resolve: resolve2,
     resolveComponent,
     equal,
     serialize,
@@ -22655,7 +22655,7 @@ var StdioServerTransport = class {
   }
   send(message) {
     if (this._closed) return Promise.reject(/* @__PURE__ */ new Error("StdioServerTransport is closed"));
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve2, reject) => {
       const json = serializeMessage(message);
       let settled = false;
       const onError = (error2) => {
@@ -22670,14 +22670,14 @@ var StdioServerTransport = class {
         settled = true;
         this._stdout.off("error", onError);
         this._stdout.off("drain", onDrain);
-        resolve();
+        resolve2();
       };
       this._stdout.once("error", onError);
       if (this._stdout.write(json)) {
         if (settled) return;
         settled = true;
         this._stdout.off("error", onError);
-        resolve();
+        resolve2();
       } else if (!settled) this._stdout.once("drain", onDrain);
     });
   }
@@ -22725,35 +22725,220 @@ async function packageInfo(ecosystem2, name, version2) {
 }
 
 // src/lockfiles.js
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
-var NPM_LOCKS = ["package-lock.json", "npm-shrinkwrap.json"];
-function readDependencies(path) {
-  if (!existsSync(path)) throw new Error(`Path not found: ${path}`);
-  let files;
-  if (statSync(path).isDirectory()) {
-    files = [...NPM_LOCKS, "requirements.txt"].map((f) => join(path, f)).filter((f) => existsSync(f));
-    if (files.length === 0) {
-      throw new Error(`No package-lock.json, npm-shrinkwrap.json or requirements.txt in ${path}`);
+import { existsSync as existsSync2, readFileSync, statSync } from "node:fs";
+import { basename, dirname as dirname2, join as join2 } from "node:path";
+
+// src/python-env.js
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+var SCRIPT = String.raw`
+import ast, csv, json, os, platform, re, sys
+from collections import deque
+from importlib import metadata
+
+mode, root, specs = sys.argv[1], sys.argv[2], sys.argv[3:]
+norm = lambda n: re.sub(r"[-_.]+", "-", n).lower()
+SPEC = re.compile(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[([^\]]*)\])?")
+
+def parse(spec):
+    m = SPEC.match(spec)
+    if not m:
+        return None, set()
+    return norm(m.group(1)), {norm(e) for e in (m.group(2) or "").split(",") if e.strip()}
+
+# key -> (distribution, name, version). Reading .metadata parses the METADATA file, so it is done once here.
+dists = {}
+for d in metadata.distributions():
+    try:
+        meta = d.metadata
+        name, version = meta["Name"], meta["Version"]
+    except Exception:
+        continue
+    if name and version:
+        dists.setdefault(norm(name), (d, name, version))  # first on sys.path wins, as for import
+
+start = []
+for s in specs:
+    key, extras = parse(s)
+    if key:
+        start.append((key, "requirements", extras))
+
+if mode == "imports":
+    imports, local = set(), set()
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [x for x in dirnames
+                       if x not in (".git", "node_modules", "__pycache__", "site-packages")
+                       and not os.path.exists(os.path.join(dirpath, x, "pyvenv.cfg"))]
+        for f in filenames:
+            if not f.endswith(".py"):
+                continue
+            try:
+                with open(os.path.join(dirpath, f), "rb") as fh:
+                    tree = ast.parse(fh.read())
+            except Exception:
+                continue
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    imports.update(a.name.split(".")[0] for a in node.names)
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    imports.add(node.module.split(".")[0])
+    # The project's own top-level modules and packages. Deeper files (proj/celery.py) do not shadow packages.
+    for entry in os.listdir(root):
+        if entry.endswith(".py"):
+            local.add(entry[:-3])
+        elif os.path.isfile(os.path.join(root, entry, "__init__.py")):
+            local.add(entry)
+
+    # Import name -> distribution, cheapest lookup first. The installed-files lookup reads RECORD files, which
+    # takes seconds in a big environment, so it runs only for names the other two miss, and only over
+    # distributions that have no top_level.txt (as packages_distributions() does, which before 3.11 skips it).
+    top_level, by_files = None, None
+    for i in sorted(imports - set(getattr(sys, "stdlib_module_names", ())) - local):
+        if norm(i) in dists:
+            start.append((norm(i), "import", set()))
+            continue
+        if top_level is None:
+            top_level, untagged = {}, []
+            for key, (d, _, _) in dists.items():
+                names = (d.read_text("top_level.txt") or "").split()
+                for t in names:
+                    top_level.setdefault(t, []).append(key)
+                if not names:
+                    untagged.append(key)
+        found_names = top_level.get(i)
+        if not found_names:
+            if by_files is None:
+                by_files = {}
+                # RECORD is read as text: Distribution.files also checks every file exists, which is 100x slower.
+                for key in untagged:
+                    try:
+                        rows = list(csv.reader((dists[key][0].read_text("RECORD") or "").splitlines()))
+                    except Exception:
+                        continue
+                    for row in rows:
+                        parts = row[0].replace("\\", "/").split("/") if row else []
+                        top = parts[0] if len(parts) > 1 else (parts[0][:-3] if parts and parts[0].endswith(".py") else None)
+                        if top and top != ".." and not top.endswith((".dist-info", ".data")):
+                            by_files.setdefault(top, []).append(key)
+            found_names = by_files.get(i)
+        start += [(key, "import", set()) for key in found_names or []]
+
+found, queue = {}, deque(start)
+while queue:
+    key, via, extras = queue.popleft()
+    if key not in dists or key in found:
+        continue
+    d, name, version = dists[key]
+    found[key] = {"name": name, "version": version, "via": via}
+    try:
+        requires = d.requires or []
+    except Exception:
+        requires = []
+    for r in requires:
+        child, child_extras = parse(r)
+        marker = r.split(";", 1)[1] if ";" in r else ""
+        needs = {norm(e) for e in re.findall(r"\bextra\s*==\s*['\"]([^'\"]+)['\"]", marker)}
+        if child and (not needs or needs & extras):
+            queue.append((child, "dependency", child_extras))
+
+print(json.dumps({"executable": sys.executable, "version": platform.python_version(),
+                  "packages": list(found.values())}))
+`;
+function findVirtualenv(dir) {
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    for (const v of [".venv", "venv", "env"]) {
+      if (existsSync(join(d, v, "pyvenv.cfg"))) return join(d, v);
     }
-  } else {
-    files = [path];
+    if (existsSync(join(d, ".git")) || dirname(d) === d) return null;
+  }
+}
+function readPythonEnvironment(dir, requirementSpecs, { walkImports }) {
+  const root = resolve(dir);
+  const venv = process.env.DEP_RADAR_PYTHON ? null : findVirtualenv(root);
+  const candidates = process.env.DEP_RADAR_PYTHON ? [[process.env.DEP_RADAR_PYTHON]] : venv ? [[join(venv, process.platform === "win32" ? "Scripts/python.exe" : "bin/python")]] : [["python3"], ["python"], ["py", "-3"]];
+  for (const [cmd, ...pre] of candidates) {
+    try {
+      const out = execFileSync(cmd, [...pre, "-", walkImports ? "imports" : "requirements", root, ...requirementSpecs], {
+        input: SCRIPT,
+        // `python -` puts its working directory first on sys.path. Run it in this server's own folder, not the
+        // user's project, where a file such as platform.py would replace the standard library module.
+        cwd: dirname(fileURLToPath(import.meta.url)),
+        encoding: "utf8",
+        timeout: 3e4,
+        maxBuffer: 16 * 1024 * 1024,
+        stdio: ["pipe", "pipe", "ignore"],
+        windowsHide: true
+      });
+      return JSON.parse(out);
+    } catch {
+    }
+  }
+  return venv ? { failed: true, venv } : null;
+}
+
+// src/lockfiles.js
+var NPM_LOCKS = ["package-lock.json", "npm-shrinkwrap.json"];
+var pep503 = (name) => name.toLowerCase().replace(/[-_.]+/g, "-");
+function readDependencies(path) {
+  if (!existsSync2(path)) throw new Error(`Path not found: ${path}`);
+  const isDir = statSync(path).isDirectory();
+  let files = [path];
+  if (isDir) {
+    files = [...NPM_LOCKS, "requirements.txt"].map((f) => join2(path, f)).filter((f) => existsSync2(f));
+    if (files.some((f) => basename(f) === "npm-shrinkwrap.json")) files = files.filter((f) => basename(f) !== "package-lock.json");
+    const installedNpm = join2(path, "node_modules", ".package-lock.json");
+    if (!files.some((f) => NPM_LOCKS.includes(basename(f))) && existsSync2(installedNpm)) files.push(installedNpm);
   }
   const deps = [];
-  const skipped = [];
+  const requirements = { deps: [], skipped: [] };
   for (const file of files) {
     const text = readFileSync(file, "utf8");
-    if (NPM_LOCKS.includes(basename(file))) {
+    if (basename(file) === ".package-lock.json") {
+      deps.push(...parsePackageLock(text, "node_modules"));
+    } else if (NPM_LOCKS.includes(basename(file))) {
       deps.push(...parsePackageLock(text, basename(file)));
     } else if (file.endsWith(".txt")) {
       const r = parseRequirements(text, basename(file));
-      deps.push(...r.deps);
-      skipped.push(...r.skipped);
+      requirements.deps.push(...r.deps);
+      requirements.skipped.push(...r.skipped);
     } else {
       throw new Error(`Unsupported file: ${file}. Use package-lock.json, npm-shrinkwrap.json or a requirements .txt file.`);
     }
   }
-  return { deps, skipped, files };
+  const hasRequirements = files.some((f) => f.endsWith(".txt"));
+  const specs = [...requirements.deps, ...requirements.skipped].filter((r) => r.name).map((r) => r.name + (r.extras ?? ""));
+  const env = isDir || hasRequirements ? readPythonEnvironment(isDir ? path : dirname2(path), specs, { walkImports: isDir }) : null;
+  let python = null;
+  let skipped = requirements.skipped;
+  if (env?.failed) {
+    python = { missing: true, venv: env.venv };
+    deps.push(...requirements.deps);
+  } else if (env && (env.packages.length || hasRequirements)) {
+    python = { executable: env.executable, version: env.version };
+    const installed = /* @__PURE__ */ new Map();
+    for (const p of env.packages) {
+      const dep = { ecosystem: "PyPI", name: p.name, version: p.version, source: "installed", via: p.via };
+      installed.set(pep503(p.name), dep);
+      deps.push(dep);
+    }
+    for (const r of requirements.deps) {
+      const dep = installed.get(pep503(r.name));
+      if (!dep) deps.push({ ...r, via: "requirements" });
+      else if (dep.version !== r.version) dep.pinned = r.version;
+    }
+    skipped = skipped.filter((s) => !s.name || !installed.has(pep503(s.name)));
+  } else {
+    if (hasRequirements && !env) python = { missing: true };
+    deps.push(...requirements.deps);
+  }
+  if (isDir && files.length === 0 && deps.length === 0) {
+    throw new Error(
+      `No dependencies found in ${path}: no package-lock.json, npm-shrinkwrap.json, node_modules or requirements.txt, and no imported Python package is installed.`
+    );
+  }
+  return { deps, skipped, files, python };
 }
 function parsePackageLock(text, source = "package-lock.json") {
   const lock = JSON.parse(text);
@@ -22772,7 +22957,8 @@ function parsePackageLock(text, source = "package-lock.json") {
   }
   return deps;
 }
-var PINNED = /^([A-Za-z0-9][A-Za-z0-9._-]*)(\[[^\]]*\])?\s*==\s*([^\s;,\\]+)\s*(;.*)?\\?$/;
+var NAME = /^([A-Za-z0-9][A-Za-z0-9._-]*)\s*(\[[^\]]*\])?/;
+var PINNED = /^([A-Za-z0-9][A-Za-z0-9._-]*)(\[[^\]]*\])?\s*==(?!=)\s*([^\s;,\\]+)\s*(;.*)?\\?$/;
 function parseRequirements(text, source = "requirements.txt") {
   const deps = [];
   const skipped = [];
@@ -22785,9 +22971,10 @@ function parseRequirements(text, source = "requirements.txt") {
     }
     const m = PINNED.exec(line);
     if (m && !m[3].includes("*")) {
-      deps.push({ ecosystem: "PyPI", name: m[1], version: m[3], source });
+      deps.push({ ecosystem: "PyPI", name: m[1], version: m[3], source, ...m[2] && { extras: m[2] } });
     } else {
-      skipped.push({ source, line });
+      const n = NAME.exec(line);
+      skipped.push({ source, line, ...n && { name: n[1] }, ...n?.[2] && { extras: n[2] } });
     }
   }
   return { deps, skipped };
@@ -22816,13 +23003,21 @@ async function queryPackage(ecosystem2, name, version2) {
     vulns.push(...data.vulns ?? []);
     pageToken = data.next_page_token;
   } while (pageToken);
-  return vulns.map((v) => summarize(v, ecosystem2, name));
+  const listed = /* @__PURE__ */ new Set();
+  const unique = vulns.filter((v) => {
+    if (listed.has(v.id) || (v.aliases ?? []).some((a) => listed.has(a))) return false;
+    listed.add(v.id);
+    for (const a of v.aliases ?? []) listed.add(a);
+    return true;
+  });
+  return unique.map((v) => summarize(v, ecosystem2, name));
 }
 function summarize(vuln, ecosystem2, name) {
   const fixed = /* @__PURE__ */ new Set();
   for (const a of vuln.affected ?? []) {
     if (a.package?.ecosystem !== ecosystem2 || normalize(ecosystem2, a.package.name) !== normalize(ecosystem2, name)) continue;
     for (const r of a.ranges ?? []) {
+      if (r.type === "GIT") continue;
       for (const e of r.events ?? []) if (e.fixed) fixed.add(e.fixed);
     }
   }
@@ -22850,7 +23045,9 @@ async function findVulnerable(deps) {
       queries: chunk.map((d) => ({ package: { ecosystem: d.ecosystem, name: d.name }, version: d.version }))
     });
     data.results.forEach((r, j) => {
-      if (r.vulns?.length) hits.push({ ...chunk[j], ids: r.vulns.map((v) => v.id) });
+      if (r.vulns?.length || r.next_page_token) {
+        hits.push({ ...chunk[j], ids: (r.vulns ?? []).map((v) => v.id), more: Boolean(r.next_page_token) });
+      }
     });
   }
   return hits;
@@ -22862,7 +23059,7 @@ var DETAIL_CONCURRENCY = 5;
 var ADVISORY_LIMIT = 15;
 var ecosystem = _enum(Object.keys(SYSTEMS)).describe("Package ecosystem, spelled as OSV spells it: npm, PyPI, Go, crates.io, Maven, NuGet, RubyGems.");
 var readOnly = { readOnlyHint: true, openWorldHint: true };
-var server = new McpServer({ name: "dep-radar", version: "0.1.0" });
+var server = new McpServer({ name: "dep-radar", version: "0.2.0" });
 server.registerTool(
   "check_package",
   {
@@ -22884,29 +23081,40 @@ server.registerTool(
 server.registerTool(
   "scan_dependencies",
   {
-    title: "Scan a project's locked dependencies for known vulnerabilities",
-    description: "Reads package-lock.json / npm-shrinkwrap.json (every installed package, including transitive ones) and requirements.txt (lines pinned with ==) and checks them all against OSV.dev in one batch. Reports only the vulnerable packages. Requirement lines with ranges (>=, ~=) are listed as skipped because their installed version is unknown. Pass an absolute path to a project folder or to one of those files.",
+    title: "Scan a project's dependencies for known vulnerabilities",
+    description: "Checks every dependency of a project against OSV.dev in one batch and reports only the vulnerable ones. npm: npm-shrinkwrap.json or package-lock.json, or node_modules/.package-lock.json (npm 7+) when there is no lockfile, including transitive packages. Python: the versions actually installed in the project's virtualenv (or the Python on PATH) for every package named in requirements.txt or imported by its .py files, plus their dependencies; requirements.txt does not need versions. Pass an absolute path to a project folder, or to a lockfile or requirements .txt file.",
     inputSchema: object({
       path: string2().min(1).describe("Absolute path to a project directory, package-lock.json, npm-shrinkwrap.json or a requirements .txt file.")
     }),
     annotations: readOnly
   },
   ({ path }) => respond(async () => {
-    const { deps, skipped, files } = readDependencies(path);
+    const { deps, skipped, files, python } = readDependencies(path);
     const hits = await findVulnerable(deps);
     const detailed = await mapLimit(
       hits.slice(0, DETAIL_LIMIT),
       DETAIL_CONCURRENCY,
       (h) => queryPackage(h.ecosystem, h.name, h.version)
     );
-    const lines = [`Scanned ${deps.length} packages from ${files.join(", ")}. Vulnerable: ${hits.length}.`];
+    const lines = [`Scanned ${deps.length} packages. Vulnerable: ${hits.length}.`];
+    if (files.length) lines.push(`Read: ${files.join(", ")}`);
+    if (python?.venv) {
+      lines.push(`Python: the project's virtualenv ${python.venv} did not run, so only requirements lines pinned with == were checked.`);
+    } else if (python?.missing) {
+      lines.push("Python: no interpreter found, so only requirements lines pinned with == were checked.");
+    } else if (python) {
+      lines.push(`Python: installed versions from ${python.executable} (Python ${python.version}).`);
+      const direct = deps.filter((d) => d.source === "installed" && d.via !== "dependency");
+      if (direct.length) lines.push(`Python packages used directly: ${direct.map(packageLabel).join(", ")}`);
+    }
     hits.forEach((h, i) => {
-      lines.push("", `${h.name} ${h.version} (${h.ecosystem}, ${h.source}): ${h.ids.length} vulnerabilities`);
+      const count = i < DETAIL_LIMIT ? detailed[i].length : `${h.ids.length}${h.more ? "+" : ""}`;
+      lines.push("", `${packageLabel(h)} (${h.ecosystem}, ${sourceLabel(h)}): ${count} vulnerabilities`);
       if (i < DETAIL_LIMIT) lines.push(...detailed[i].map(formatVuln));
       else lines.push(`  ${h.ids.join(", ")} (call check_package for details)`);
     });
     if (skipped.length) {
-      lines.push("", "Skipped (not pinned with ==):", ...skipped.map((s) => `  ${s.source}: ${s.line}`));
+      lines.push("", "Skipped (version unknown):", ...skipped.map((s) => `  ${s.source}: ${s.line}`));
     }
     return lines.join("\n");
   })
@@ -22938,6 +23146,13 @@ server.registerTool(
     ].join("\n");
   })
 );
+function packageLabel(d) {
+  return `${d.name} ${d.version}${d.pinned ? ` (requirements.txt pins ${d.pinned})` : ""}`;
+}
+function sourceLabel(d) {
+  if (d.source !== "installed") return d.source;
+  return { requirements: "installed, in requirements.txt", import: "installed, imported", dependency: "installed, dependency" }[d.via];
+}
 function formatAdvisories(ids) {
   if (ids.length === 0) return "none";
   if (ids.length <= ADVISORY_LIMIT) return ids.join(", ");

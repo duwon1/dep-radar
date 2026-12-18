@@ -1,36 +1,81 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { readPythonEnvironment } from './python-env.js';
 
 const NPM_LOCKS = ['package-lock.json', 'npm-shrinkwrap.json'];
 
-// Returns { deps: [{ecosystem, name, version, source}], skipped: [{source, line}], files: [path] }.
+const pep503 = (name) => name.toLowerCase().replace(/[-_.]+/g, '-');
+
+// Returns { deps: [{ecosystem, name, version, source, via?, pinned?}], skipped: [{source, line}], files: [path],
+// python: {executable, version} | {missing: true} | null }.
 export function readDependencies(path) {
   if (!existsSync(path)) throw new Error(`Path not found: ${path}`);
-  let files;
-  if (statSync(path).isDirectory()) {
+  const isDir = statSync(path).isDirectory();
+  let files = [path];
+  if (isDir) {
     files = [...NPM_LOCKS, 'requirements.txt'].map((f) => join(path, f)).filter((f) => existsSync(f));
-    if (files.length === 0) {
-      throw new Error(`No package-lock.json, npm-shrinkwrap.json or requirements.txt in ${path}`);
-    }
-  } else {
-    files = [path];
+    // npm ignores package-lock.json when npm-shrinkwrap.json exists.
+    if (files.some((f) => basename(f) === 'npm-shrinkwrap.json')) files = files.filter((f) => basename(f) !== 'package-lock.json');
+    // npm 7+ records what it installed in node_modules/.package-lock.json, in the lockfile format.
+    const installedNpm = join(path, 'node_modules', '.package-lock.json');
+    if (!files.some((f) => NPM_LOCKS.includes(basename(f))) && existsSync(installedNpm)) files.push(installedNpm);
   }
 
   const deps = [];
-  const skipped = [];
+  const requirements = { deps: [], skipped: [] };
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
-    if (NPM_LOCKS.includes(basename(file))) {
+    if (basename(file) === '.package-lock.json') {
+      deps.push(...parsePackageLock(text, 'node_modules'));
+    } else if (NPM_LOCKS.includes(basename(file))) {
       deps.push(...parsePackageLock(text, basename(file)));
     } else if (file.endsWith('.txt')) {
       const r = parseRequirements(text, basename(file));
-      deps.push(...r.deps);
-      skipped.push(...r.skipped);
+      requirements.deps.push(...r.deps);
+      requirements.skipped.push(...r.skipped);
     } else {
       throw new Error(`Unsupported file: ${file}. Use package-lock.json, npm-shrinkwrap.json or a requirements .txt file.`);
     }
   }
-  return { deps, skipped, files };
+
+  const hasRequirements = files.some((f) => f.endsWith('.txt'));
+  const specs = [...requirements.deps, ...requirements.skipped].filter((r) => r.name).map((r) => r.name + (r.extras ?? ''));
+  // A folder is scanned with its imports; a requirements file given on its own is read for its names only.
+  const env = isDir || hasRequirements
+    ? readPythonEnvironment(isDir ? path : dirname(path), specs, { walkImports: isDir })
+    : null;
+  let python = null;
+  let skipped = requirements.skipped;
+  if (env?.failed) {
+    python = { missing: true, venv: env.venv };
+    deps.push(...requirements.deps);
+  } else if (env && (env.packages.length || hasRequirements)) {
+    // What is installed is what runs, so it is checked instead of what requirements.txt says.
+    python = { executable: env.executable, version: env.version };
+    const installed = new Map();
+    for (const p of env.packages) {
+      const dep = { ecosystem: 'PyPI', name: p.name, version: p.version, source: 'installed', via: p.via };
+      installed.set(pep503(p.name), dep);
+      deps.push(dep);
+    }
+    for (const r of requirements.deps) {
+      const dep = installed.get(pep503(r.name));
+      if (!dep) deps.push({ ...r, via: 'requirements' });
+      else if (dep.version !== r.version) dep.pinned = r.version;
+    }
+    skipped = skipped.filter((s) => !s.name || !installed.has(pep503(s.name)));
+  } else {
+    if (hasRequirements && !env) python = { missing: true };
+    deps.push(...requirements.deps);
+  }
+
+  if (isDir && files.length === 0 && deps.length === 0) {
+    throw new Error(
+      `No dependencies found in ${path}: no package-lock.json, npm-shrinkwrap.json, node_modules or requirements.txt, ` +
+        'and no imported Python package is installed.',
+    );
+  }
+  return { deps, skipped, files, python };
 }
 
 export function parsePackageLock(text, source = 'package-lock.json') {
@@ -53,7 +98,8 @@ export function parsePackageLock(text, source = 'package-lock.json') {
   return deps;
 }
 
-const PINNED = /^([A-Za-z0-9][A-Za-z0-9._-]*)(\[[^\]]*\])?\s*==\s*([^\s;,\\]+)\s*(;.*)?\\?$/;
+const NAME = /^([A-Za-z0-9][A-Za-z0-9._-]*)\s*(\[[^\]]*\])?/;
+const PINNED = /^([A-Za-z0-9][A-Za-z0-9._-]*)(\[[^\]]*\])?\s*==(?!=)\s*([^\s;,\\]+)\s*(;.*)?\\?$/;
 
 export function parseRequirements(text, source = 'requirements.txt') {
   const deps = [];
@@ -72,9 +118,10 @@ export function parseRequirements(text, source = 'requirements.txt') {
     }
     const m = PINNED.exec(line);
     if (m && !m[3].includes('*')) {
-      deps.push({ ecosystem: 'PyPI', name: m[1], version: m[3], source });
+      deps.push({ ecosystem: 'PyPI', name: m[1], version: m[3], source, ...(m[2] && { extras: m[2] }) });
     } else {
-      skipped.push({ source, line });
+      const n = NAME.exec(line);
+      skipped.push({ source, line, ...(n && { name: n[1] }), ...(n?.[2] && { extras: n[2] }) });
     }
   }
   return { deps, skipped };

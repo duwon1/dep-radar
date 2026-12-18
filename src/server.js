@@ -16,7 +16,7 @@ const ecosystem = z
   .describe('Package ecosystem, spelled as OSV spells it: npm, PyPI, Go, crates.io, Maven, NuGet, RubyGems.');
 const readOnly = { readOnlyHint: true, openWorldHint: true };
 
-const server = new McpServer({ name: 'dep-radar', version: '0.1.0' });
+const server = new McpServer({ name: 'dep-radar', version: '0.2.0' });
 
 server.registerTool(
   'check_package',
@@ -44,12 +44,14 @@ server.registerTool(
 server.registerTool(
   'scan_dependencies',
   {
-    title: "Scan a project's locked dependencies for known vulnerabilities",
+    title: "Scan a project's dependencies for known vulnerabilities",
     description:
-      'Reads package-lock.json / npm-shrinkwrap.json (every installed package, including transitive ones) and requirements.txt ' +
-      '(lines pinned with ==) and checks them all against OSV.dev in one batch. Reports only the vulnerable packages. ' +
-      'Requirement lines with ranges (>=, ~=) are listed as skipped because their installed version is unknown. ' +
-      'Pass an absolute path to a project folder or to one of those files.',
+      'Checks every dependency of a project against OSV.dev in one batch and reports only the vulnerable ones. ' +
+      'npm: npm-shrinkwrap.json or package-lock.json, or node_modules/.package-lock.json (npm 7+) when there is no lockfile, ' +
+      'including transitive packages. ' +
+      "Python: the versions actually installed in the project's virtualenv (or the Python on PATH) for every package " +
+      'named in requirements.txt or imported by its .py files, plus their dependencies; requirements.txt does not need versions. ' +
+      'Pass an absolute path to a project folder, or to a lockfile or requirements .txt file.',
     inputSchema: z.object({
       path: z.string().min(1).describe('Absolute path to a project directory, package-lock.json, npm-shrinkwrap.json or a requirements .txt file.'),
     }),
@@ -57,20 +59,32 @@ server.registerTool(
   },
   ({ path }) =>
     respond(async () => {
-      const { deps, skipped, files } = readDependencies(path);
+      const { deps, skipped, files, python } = readDependencies(path);
       const hits = await findVulnerable(deps);
       const detailed = await mapLimit(hits.slice(0, DETAIL_LIMIT), DETAIL_CONCURRENCY, (h) =>
         queryPackage(h.ecosystem, h.name, h.version),
       );
 
-      const lines = [`Scanned ${deps.length} packages from ${files.join(', ')}. Vulnerable: ${hits.length}.`];
+      const lines = [`Scanned ${deps.length} packages. Vulnerable: ${hits.length}.`];
+      if (files.length) lines.push(`Read: ${files.join(', ')}`);
+      if (python?.venv) {
+        lines.push(`Python: the project's virtualenv ${python.venv} did not run, so only requirements lines pinned with == were checked.`);
+      } else if (python?.missing) {
+        lines.push('Python: no interpreter found, so only requirements lines pinned with == were checked.');
+      } else if (python) {
+        // The environment may be shared by several projects: say which one the versions came from.
+        lines.push(`Python: installed versions from ${python.executable} (Python ${python.version}).`);
+        const direct = deps.filter((d) => d.source === 'installed' && d.via !== 'dependency');
+        if (direct.length) lines.push(`Python packages used directly: ${direct.map(packageLabel).join(', ')}`);
+      }
       hits.forEach((h, i) => {
-        lines.push('', `${h.name} ${h.version} (${h.ecosystem}, ${h.source}): ${h.ids.length} vulnerabilities`);
+        const count = i < DETAIL_LIMIT ? detailed[i].length : `${h.ids.length}${h.more ? '+' : ''}`;
+        lines.push('', `${packageLabel(h)} (${h.ecosystem}, ${sourceLabel(h)}): ${count} vulnerabilities`);
         if (i < DETAIL_LIMIT) lines.push(...detailed[i].map(formatVuln));
         else lines.push(`  ${h.ids.join(', ')} (call check_package for details)`);
       });
       if (skipped.length) {
-        lines.push('', 'Skipped (not pinned with ==):', ...skipped.map((s) => `  ${s.source}: ${s.line}`));
+        lines.push('', 'Skipped (version unknown):', ...skipped.map((s) => `  ${s.source}: ${s.line}`));
       }
       return lines.join('\n');
     }),
@@ -107,6 +121,15 @@ server.registerTool(
       ].join('\n');
     }),
 );
+
+function packageLabel(d) {
+  return `${d.name} ${d.version}${d.pinned ? ` (requirements.txt pins ${d.pinned})` : ''}`;
+}
+
+function sourceLabel(d) {
+  if (d.source !== 'installed') return d.source;
+  return { requirements: 'installed, in requirements.txt', import: 'installed, imported', dependency: 'installed, dependency' }[d.via];
+}
 
 function formatAdvisories(ids) {
   if (ids.length === 0) return 'none';
