@@ -89,7 +89,7 @@ npm test
 
 ## Verification
 
-Automated tests: 18 tests, run by GitHub Actions on every push on Ubuntu, macOS and Windows with Node 20 and the latest LTS.
+Automated tests: 18 tests, run by GitHub Actions on every push on Ubuntu, macOS and Windows with Node 20 and the latest LTS. All six jobs pass, including a check on Linux that the committed `dist/server.js` matches a fresh build.
 
 Checked by hand on Windows 10 (Claude Code 2.1.352, Node 26.15.0) against the real APIs on 2026-12-18:
 
@@ -97,5 +97,6 @@ Checked by hand on Windows 10 (Claude Code 2.1.352, Node 26.15.0) against the re
 - `scan_dependencies` on a folder with `lodash` 4.17.15, `minimist` 1.2.0 and `Django==3.2.0` reported all three as vulnerable and listed `requests>=2` as skipped.
 - `package_info` for npm `request` reported it deprecated; for `@types/node` it returned the current latest version.
 - `claude -p --plugin-dir .` loaded the plugin, and Claude called `mcp__plugin_dep-radar_dep-radar__check_package` and got the real result.
+- `claude plugin marketplace add duwon1/dep-radar` and `claude plugin install dep-radar@dep-radar` installed it from GitHub, and the installed copy of the server answered a real query.
 
 The plugin has not been loaded into Claude Code on macOS or Linux; the tests pass there.

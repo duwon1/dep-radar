@@ -89,7 +89,7 @@ npm test
 
 ## 검증
 
-자동 테스트: 테스트 18개를 push할 때마다 GitHub Actions가 Ubuntu, macOS, Windows에서 Node 20과 최신 LTS로 실행합니다.
+자동 테스트: 테스트 18개를 push할 때마다 GitHub Actions가 Ubuntu, macOS, Windows에서 Node 20과 최신 LTS로 실행합니다. 여섯 job 모두 통과하며, Linux에서는 커밋된 `dist/server.js`가 새로 빌드한 결과와 같은지도 확인합니다.
 
 2026-12-18에 Windows 10(Claude Code 2.1.352, Node 26.15.0)에서 실제 API로 직접 확인했습니다:
 
@@ -97,5 +97,6 @@ npm test
 - `lodash` 4.17.15, `minimist` 1.2.0, `Django==3.2.0`이 든 폴더에 `scan_dependencies`를 실행하자 세 개 모두 취약으로 보고됐고 `requests>=2`는 건너뜀으로 표시됐습니다.
 - `package_info`는 npm `request`를 deprecated로 보고했고, `@types/node`에서는 현재 최신 버전을 돌려줬습니다.
 - `claude -p --plugin-dir .`로 plugin을 불러오자 Claude가 `mcp__plugin_dep-radar_dep-radar__check_package`를 호출해 실제 결과를 받았습니다.
+- `claude plugin marketplace add duwon1/dep-radar`와 `claude plugin install dep-radar@dep-radar`로 GitHub에서 설치했고, 설치된 서버가 실제 조회에 응답했습니다.
 
 macOS와 Linux에서는 테스트만 통과했고, Claude Code에 plugin을 불러와 보지는 않았습니다.
